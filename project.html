@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Mobile-friendly viewport -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Yes or No</title>
+
+  <style>
+    :root{
+      /* Use safe viewport units for mobile browsers */
+      --vh: 100svh;
+      --pad: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: var(--vh);
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      background: pink;
+      /* iOS notch safe areas */
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+               env(safe-area-inset-bottom) env(safe-area-inset-left);
+      touch-action: manipulation;
+    }
+
+    /* Decorative images: responsive sizing */
+    .decor {
+      position: absolute;
+      width: clamp(90px, 22vw, 180px);
+      height: auto;
+      opacity: 0.95;
+      pointer-events: none;
+      user-select: none;
+    }
+    #img1 { top: 12px; left: 12px; }
+    #img2 { top: 12px; right: 12px; }
+    #img3 { bottom: 12px; left: 12px; }
+    #img4 { bottom: 12px; right: 12px; }
+
+    .wrapper {
+      min-height: var(--vh);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--pad);
+    }
+
+    .card {
+      width: min(560px, 92vw);
+      background: rgba(255,255,255,0.85);
+      padding: 22px 18px;
+      border-radius: 18px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      text-align: center;
+    }
+
+    .card h1{
+      margin: 0 0 14px;
+      font-size: clamp(20px, 5vw, 34px);
+      line-height: 1.15;
+      word-wrap: break-word;
+    }
+
+    .btnrow {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-size: clamp(16px, 4.2vw, 20px);
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+      transition: transform 0.2s ease;
+      /* better touch targets */
+      min-height: 48px;
+      min-width: 120px;
+    }
+
+    #yesBtn { background: white; }
+    #noBtn  { background: #ff5aa5; color: white; }
+
+    /* On very small screens, stack buttons for easier tapping */
+    @media (max-width: 380px) {
+      .btnrow { gap: 10px; }
+      button { width: 100%; min-width: 0; }
+    }
+  </style>
+</head>
+
+<body>
+  <img id="img1" class="decor" src="decor1.png" alt="">
+  <img id="img2" class="decor" src="decor2.jpeg" alt="">
+  <img id="img3" class="decor" src="decor3.png" alt="">
+  <img id="img4" class="decor" src="decor4.jpeg" alt="">
+
+  <div class="wrapper">
+    <div class="card">
+      <h1>Summer, will you be my valentine? 💐💐💐</h1>
+
+      <div class="btnrow">
+        <button id="yesBtn">Yes 😁</button>
+        <button id="noBtn">No ☹️</button>
+      </div>
+
+      <p id="noCounter" style="display:none; margin-top:12px; font-size:14px; opacity:0.7;">
+        Number of rejections: 0
+      </p>
+    </div>
+  </div>
+
+  <audio id="clickSfx" src="click.mp3" preload="auto"></audio>
+  <audio id="noSfx" src="boop.mp3" preload="auto"></audio>
+  <audio id="bgMusic" src="music.mp3" preload="auto" loop></audio>
+
+  <script>
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn = document.getElementById("noBtn");
+    const counterText = document.getElementById("noCounter");
+
+    const clickSfx = document.getElementById("clickSfx");
+    const noSfx = document.getElementById("noSfx");
+    const bgMusic = document.getElementById("bgMusic");
+
+    let noCount = 0;
+    let yesScale = 1;
+
+    // Start music after first tap/click anywhere (mobile browser requirement)
+    document.addEventListener("pointerdown", () => {
+      bgMusic.play().catch(()=>{});
+    }, { once: true });
+
+    function viewportSize() {
+      // More accurate on mobile (accounts for browser bars)
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
+      const offsetLeft = vv ? vv.offsetLeft : 0;
+      const offsetTop  = vv ? vv.offsetTop  : 0;
+      return { w, h, offsetLeft, offsetTop };
+    }
+
+    function moveNo() {
+      const padding = 16;
+
+      const { w, h, offsetLeft, offsetTop } = viewportSize();
+
+      // avoid placing on top of the card
+      const card = document.querySelector(".card");
+      const cardRect = card.getBoundingClientRect();
+
+      const btnW = noBtn.offsetWidth || 120;
+      const btnH = noBtn.offsetHeight || 48;
+
+      let x, y;
+      let tries = 0;
+
+      const minX = offsetLeft + padding;
+      const minY = offsetTop + padding;
+      const maxX = offsetLeft + w - btnW - padding;
+      const maxY = offsetTop + h - btnH - padding;
+
+      do {
+        x = minX + Math.random() * Math.max(1, (maxX - minX));
+        y = minY + Math.random() * Math.max(1, (maxY - minY));
+        tries++;
+        if (tries > 60) break; // safety
+
+        // keep it from overlapping the card
+      } while (
+        x < cardRect.right &&
+        x + btnW > cardRect.left &&
+        y < cardRect.bottom &&
+        y + btnH > cardRect.top
+      );
+
+      noBtn.style.left = x + "px";
+      noBtn.style.top  = y + "px";
+    }
+
+    yesBtn.addEventListener("click", () => {
+      clickSfx.currentTime = 0;
+      clickSfx.play().catch(()=>{});
+
+      const card = document.querySelector(".card");
+      card.innerHTML = `
+        <h1 style="margin:0;">YAYAYAYAY, I LOVE YOU 😛😛😛</h1>
+      `;
+    });
+
+    noBtn.addEventListener("click", () => {
+      noCount++;
+
+      // Make No absolute AFTER first click, but keep its position smooth
+      if (noCount === 1) {
+        const r = noBtn.getBoundingClientRect();
+        noBtn.style.position = "absolute";
+        noBtn.style.left = r.left + "px";
+        noBtn.style.top  = r.top + "px";
+      }
+
+      counterText.style.display = "block";
+
+      // Change message (your exact text preserved)
+      if (noCount < 5) {
+        counterText.textContent = "Number of rejections: " + noCount;
+      } else if (noCount < 10) {
+        counterText.textContent = "Alright CEO of funny business (rejections: " + noCount + ")";
+      }
+      else if (noCount < 15) {
+        counterText.textContent = "Okok, you can click yes now 😁 (rejections: " + noCount + ")";
+      } else if (noCount < 20) {
+        counterText.textContent = "Im gonna have to take back double chunk 🤔 (" + noCount + ")";
+      } else {
+        counterText.textContent = "Click no if you support Isreal 🇮🇱 (" + noCount + ") 🇮🇱";
+      }
+
+      // Grow Yes button (cap stays)
+      yesScale = Math.min(yesScale + 0.1, 3);
+      yesBtn.style.transform = `scale(${yesScale})`;
+
+      noSfx.currentTime = 0;
+      noSfx.play().catch(()=>{});
+
+      moveNo();
+    });
+
+    // If phone rotates or browser bars change size, keep No inside the viewport
+    window.addEventListener("resize", () => {
+      if (noCount >= 1) moveNo();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => {
+        if (noCount >= 1) moveNo();
+      });
+    }
+  </script>
+</body>
+</html>
